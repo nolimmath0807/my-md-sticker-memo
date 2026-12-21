@@ -241,8 +241,8 @@ public partial class MemoWindow : Window
         textTimer.Stop();
         if (outside != null) return false;
         if (!dirty) return true;
-        if (!app.Store.CanWrite(Memo)) return false;
-        app.Store.Save(Memo);
+        if (!app.Store.Memos.ContainsKey(Memo.Path)) return false;
+        app.Store.SaveBackground(Memo);
         dirty = false;
         return true;
     }
@@ -259,7 +259,7 @@ public partial class MemoWindow : Window
     internal void SaveGeometry()
     {
         geometryTimer.Stop();
-        if (updating || outside != null || !app.Store.CanWrite(Memo)) return;
+        if (updating || outside != null || !app.Store.Memos.ContainsKey(Memo.Path)) return;
         double width = Memo.Folded ? Memo.Width : Width;
         double height = Memo.Folded ? Memo.Height : Height;
         if (Math.Abs(Memo.X - Left) < 0.1 && Math.Abs(Memo.Y - Top) < 0.1 &&
@@ -273,7 +273,7 @@ public partial class MemoWindow : Window
             RefreshChrome();
         }
         if (dirty) Flush();
-        else app.Store.Save(Memo);
+        else app.Store.SaveBackground(Memo);
     }
 
     void BarDown(object sender, MouseButtonEventArgs e)

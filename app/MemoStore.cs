@@ -15,7 +15,10 @@ internal sealed class MemoStore : IDisposable
     readonly List<(string Old, string New)> renames = new();
     readonly List<(string Old, string New)> folderRenames = new();
     readonly HashSet<string> pending = new(StringComparer.OrdinalIgnoreCase);
+    readonly object saveGate = new();
+    Task saveQueue = Task.CompletedTask;
     bool rescan;
+    bool reconciling;
     public event Action<Memo>? Added, Changed, Removed;
     public event Action<Memo, string>? Moved;
     public event Action? Refreshed;
@@ -106,23 +109,84 @@ internal sealed class MemoStore : IDisposable
             }
         }
         folderRenames.Clear();
-        if (rescan) Reconcile();
-        else
+        if (rescan)
         {
-            if (!Directory.Exists(Root))
-            {
-                pending.Clear();
-                return;
-            }
-            foreach (string path in pending)
-            {
-                try { if (Refresh(path)) changed = true; }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            }
-            if (changed) Refreshed?.Invoke();
+            pending.Clear();
+            rescan = false;
+            ReconcileAsync();
+            return;
         }
+        if (pending.Count == 0)
+        {
+            if (changed) Refreshed?.Invoke();
+            return;
+        }
+        string[] pathsToRead = pending.ToArray();
         pending.Clear();
-        rescan = false;
+        _ = Task.Run(() =>
+        {
+            if (!Directory.Exists(Root)) return;
+            var snapshots = new List<(string Path, string? Raw, DateTime Modified)>(pathsToRead.Length);
+            foreach (string path in pathsToRead)
+            {
+                if (!File.Exists(path))
+                {
+                    snapshots.Add((path, null, DateTime.MinValue));
+                    continue;
+                }
+                string? raw = Read(path);
+                if (raw != null)
+                    snapshots.Add((path, raw, File.GetLastWriteTime(path)));
+            }
+            dispatcher.BeginInvoke(() =>
+            {
+                bool updated = changed;
+                foreach (var (path, raw, modified) in snapshots)
+                {
+                    if (ApplySnapshot(path, raw, modified)) updated = true;
+                }
+                if (updated) Refreshed?.Invoke();
+            });
+        });
+    }
+    public void ReconcileAsync()
+    {
+        if (reconciling) return;
+        reconciling = true;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (!Directory.Exists(Root)) return;
+                HashSet<string> paths;
+                try
+                {
+                    paths = Directories(Root, true).Prepend(Root).SelectMany(folder => Directory.EnumerateFiles(folder, "*.md"))
+                        .Where(Track).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return;
+                }
+                var snapshots = new List<(string Path, string? Raw, DateTime Modified)>(paths.Count);
+                foreach (string path in paths)
+                {
+                    string? raw = Read(path);
+                    if (raw != null)
+                        snapshots.Add((path, raw, File.GetLastWriteTime(path)));
+                }
+                dispatcher.BeginInvoke(() =>
+                {
+                    bool changed = false;
+                    foreach (string missing in Memos.Keys.Where(path => !paths.Contains(path)).ToArray())
+                        if (ApplySnapshot(missing, null, DateTime.MinValue)) changed = true;
+                    foreach (var (path, raw, modified) in snapshots)
+                        if (ApplySnapshot(path, raw, modified)) changed = true;
+                    if (changed) Refreshed?.Invoke();
+                });
+            }
+            finally { dispatcher.BeginInvoke(() => reconciling = false); }
+        });
     }
     public void Reconcile()
     {
@@ -144,24 +208,32 @@ internal sealed class MemoStore : IDisposable
             if (Refresh(path)) changed = true;
         if (changed) Refreshed?.Invoke();
     }
-    bool Refresh(string path)
+    bool ApplySnapshot(string path, string? raw, DateTime modified)
     {
-        if (!File.Exists(path))
+        if (raw == null)
         {
+            if (File.Exists(path)) return false;
             observed.Remove(path);
             if (Memos.Remove(path, out var removed)) { Removed?.Invoke(removed); return true; }
             return false;
         }
-        string? raw = Read(path);
-        if (raw == null || (observed.TryGetValue(path, out string? previous) && previous == raw)) return false;
+        if (observed.TryGetValue(path, out string? previous) && previous == raw) return false;
         observed[path] = raw;
         var memo = Memo.Parse(path, raw);
-        memo.Modified = File.GetLastWriteTime(path);
+        memo.Modified = modified;
         bool existing = Memos.ContainsKey(path);
         Memos[path] = memo;
         if (existing) Changed?.Invoke(memo);
         else Added?.Invoke(memo);
         return true;
+    }
+    bool Refresh(string path)
+    {
+        if (!File.Exists(path))
+            return ApplySnapshot(path, null, DateTime.MinValue);
+        string? raw = Read(path);
+        if (raw == null) return false;
+        return ApplySnapshot(path, raw, File.GetLastWriteTime(path));
     }
     static string? Read(string path)
     {
@@ -214,6 +286,59 @@ internal sealed class MemoStore : IDisposable
         Memos[memo.Path] = memo;
         memo.Modified = File.GetLastWriteTime(memo.Path);
         Refreshed?.Invoke();
+    }
+    public void SaveBackground(Memo memo)
+    {
+        if (memo.AutoName && (!string.IsNullOrWhiteSpace(memo.Title) || Memo.FirstLine(memo.Body).Length > 0))
+        {
+            Save(memo);
+            return;
+        }
+        string raw = memo.Serialize();
+        if (!observed.TryGetValue(memo.Path, out string? expectedLast)) return;
+        if (expectedLast == raw)
+        {
+            Memos[memo.Path] = memo;
+            return;
+        }
+        string path = memo.Path;
+        observed[path] = raw;
+        Memos[path] = memo;
+        memo.Modified = DateTime.Now;
+        lock (saveGate)
+        {
+            saveQueue = saveQueue.ContinueWith(_ =>
+            {
+                try
+                {
+                    if (!File.Exists(path)) return;
+                    string? disk = Read(path);
+                    if (disk != expectedLast && disk != raw)
+                    {
+                        DateTime mod = File.GetLastWriteTime(path);
+                        dispatcher.BeginInvoke(() =>
+                        {
+                            if (ApplySnapshot(path, disk, mod)) Refreshed?.Invoke();
+                        });
+                        return;
+                    }
+                    string temp = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.tmp");
+                    try
+                    {
+                        File.WriteAllText(temp, raw);
+                        File.Move(temp, path, true);
+                    }
+                    finally { if (File.Exists(temp)) File.Delete(temp); }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }, TaskScheduler.Default);
+        }
+    }
+    public void FlushPendingSaves()
+    {
+        Task current;
+        lock (saveGate) current = saveQueue;
+        current.Wait(TimeSpan.FromSeconds(3));
     }
     void UpdatePath(Memo memo, string next)
     {

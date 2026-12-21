@@ -238,7 +238,9 @@ public partial class App : Application
     });
     bool Ready(Memo memo)
     {
-        bool ready = (!windows.TryGetValue(memo.Path, out var window) || window.Flush()) && Store.CanWrite(memo);
+        bool flushed = !windows.TryGetValue(memo.Path, out var window) || window.Flush();
+        Store.FlushPendingSaves();
+        bool ready = flushed && Store.CanWrite(memo);
         if (!ready && runningMemoBatch) throw new IOException("메모가 변경되었거나 저장할 수 없습니다.");
         return ready;
     }
@@ -346,6 +348,7 @@ public partial class App : Application
             window.SaveGeometryIfPending();
             window.Flush();
         }
+        Store.FlushPendingSaves();
         if (windows.Values.Any(window => window.Outside != null) &&
             MessageBox.Show("바깥에서 바뀐 메모가 있습니다. 창에서 아직 저장되지 않은 편집을 버리고 종료할까요?", "메모앱",
                 MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
