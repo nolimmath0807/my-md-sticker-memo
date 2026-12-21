@@ -179,6 +179,8 @@ try {
         Start-Sleep -Milliseconds 70
         Click-At $x $y
         [void](Wait-For { $r = Rect $h; ($r.B - $r.T) -le 30 })
+        $folded = Rect $h
+        $x = [int](($folded.L + $folded.R) / 2)
         [void][MemoAccept]::SetCursorPos($x,$y)
         [MemoAccept]::Button($true)
         try {
@@ -209,8 +211,9 @@ try {
             $case.Before = Rect (Hwnd (Wait-For { App-Window $case.Name }))
             $case.File = [IO.File]::ReadAllText($case.Path)
             Assert-True ([Math]::Abs($case.Before.L - $case.X) -le 2 -and [Math]::Abs($case.Before.T - $case.Y) -le 2) "Initial position differs for $($case.Name)."
+            $expectedWidth = if ($case.Fold) { 190 } else { $case.W }
             $expectedHeight = if ($case.Fold) { 26 } else { $case.H }
-            Assert-True ([Math]::Abs($case.Before.R - $case.Before.L - $case.W) -le 2 -and [Math]::Abs($case.Before.B - $case.Before.T - $expectedHeight) -le 2) "Initial size differs for $($case.Name)."
+            Assert-True ([Math]::Abs($case.Before.R - $case.Before.L - $expectedWidth) -le 2 -and [Math]::Abs($case.Before.B - $case.Before.T - $expectedHeight) -le 2) "Initial size differs for $($case.Name)."
         }
         Stop-Memos
         Start-Memos

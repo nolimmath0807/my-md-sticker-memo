@@ -223,7 +223,7 @@ final class MemoPanelController: NSObject, NSWindowDelegate, NSTextViewDelegate,
         let monitorTop = Layout.monitorTop(at: point.x, screens: screens)
         edgeTab = memo.folded && abs(point.y - monitorTop) <= 10
 
-        let targetW = edgeTab ? min(memo.width, 190) : memo.width
+        let targetW = memo.folded ? 190.0 : memo.width
         let targetH = memo.folded ? 26.0 : max(80.0, memo.height)
         let targetY = edgeTab ? monitorTop : point.y
         panel.minSize = NSSize(width: 100, height: memo.folded ? 26 : 80)

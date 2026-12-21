@@ -161,7 +161,7 @@ public partial class MemoWindow : Window
             Left = point.X;
             Top = edgeTab ? monitorTop : point.Y;
             MinHeight = Memo.Folded ? 26 : 80;
-            Width = edgeTab ? Math.Min(Memo.Width, 190) : Memo.Width;
+            Width = Memo.Folded ? 190 : Memo.Width;
             Height = Memo.Folded ? 26 : Math.Max(80, Memo.Height);
             Bar.Height = Memo.Folded ? 26 : 24;
             Editor.Visibility = Memo.Folded ? Visibility.Collapsed : Visibility.Visible;
