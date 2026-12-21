@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False" ShowActivated="False" MinWidth="100" MinHeight="26">
     <shell:WindowChrome.WindowChrome><shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6,4,6,6" GlassFrameThickness="0" CornerRadius="0"/></shell:WindowChrome.WindowChrome>
-    <DockPanel>
+    <DockPanel x:Name="RootPanel">
         <Border x:Name="Bar" DockPanel.Dock="Top" Height="26" MouseLeftButtonDown="BarDown">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

@@ -53,6 +53,11 @@ internal static class Native
         SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x13);
     }
     public static void ForceTopmost(Window window) => Stack(window, -1);
+    public static void RefreshFrame(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd != 0) SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x37); // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+    }
     [StructLayout(LayoutKind.Sequential)]
     struct WindowPosition { public nint Window, After; public int X, Y, W, H; public uint Flags; }
     public static void KeepDesktop(nint pointer)

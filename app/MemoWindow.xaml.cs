@@ -35,6 +35,11 @@ public partial class MemoWindow : Window
             Native.RoundCorners(source.Handle);
             source.AddHook(WindowMessage);
         };
+        ContentRendered += (_, _) =>
+        {
+            Native.RefreshFrame(this);
+            InvalidateVisual();
+        };
         InitializeComponent();
         textTimer.Tick += (_, _) => Flush();
         geometryTimer.Tick += (_, _) => SaveGeometry();
@@ -167,7 +172,9 @@ public partial class MemoWindow : Window
             ResizeMode = canResize ? ResizeMode.CanResize : ResizeMode.NoResize;
             ResizeGrip.Visibility = canResize ? Visibility.Visible : Visibility.Collapsed;
             var colors = Memo.Palette[Memo.Color];
-            Background = Brush(colors.Body);
+            var bodyBrush = Brush(colors.Body);
+            Background = bodyBrush;
+            RootPanel.Background = bodyBrush;
             Bar.Background = Brush(colors.Bar);
             Editor.FontFamily = app.Config.Font == "Malgun Gothic"
                 ? (FontFamily)FindResource("AppFont")
