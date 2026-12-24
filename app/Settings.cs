@@ -16,7 +16,9 @@ internal sealed class Settings
     public bool Autostart { get; set; } = true;
     public Dictionary<string, string> Hotkeys { get; set; } = new() { ["new"] = "Alt+F1" };
     static string Pointer => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "메모앱", "root.txt");
-    public static string DefaultRoot() => File.Exists(Pointer) && File.ReadAllText(Pointer).Trim() is { Length: > 0 } root ? root : @"C:\marketing-agent-runner\메모";
+    public static string DefaultRoot() => File.Exists(Pointer) && File.ReadAllText(Pointer).Trim() is { Length: > 0 } root
+        ? root
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "메모");
     public static void SetRoot(string root)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Pointer)!);

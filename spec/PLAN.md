@@ -1,12 +1,12 @@
 # 메모앱 구현 계획 (SPEC.md만 보고 세운 계획)
 
-All paths are under `C:\marketing-agent-runner\개인도구\메모앱\app\` unless noted. SPEC.md in this folder is the only requirement source.
+All paths are under `app/` unless noted. `spec/SPEC.md` is the only requirement source.
 
 ## Fixed decisions
 - Stack: C# WPF on .NET 10 (SDK installed). `UseWindowsForms=true` only for `NotifyIcon` and `Screen.AllScreens`; add `<Using Remove="System.Windows.Forms"/>` and `<Using Remove="System.Drawing"/>`. No NuGet packages. Front matter is flat `key: value`; hand-written parser (~40 lines).
 - Body editor: plain `TextBox` holding raw markdown (round-trips exactly). Line breaks and bullets as typed; clicking `[ ]`/`[x]` toggles; Ctrl+click opens links; `**`/`~~` stay visible as text (allowed by SPEC §3).
 - Memo identity = file path. Write UTF-8 without BOM via temp file + `File.Move(overwrite)`. Recognise own writes by comparing content with last-written text.
-- Root pointer lives in `%APPDATA%\메모앱\root.txt` (rest of settings in `<root>\.설정.json`). Default root `C:\marketing-agent-runner\메모`.
+- Root pointer lives in `%APPDATA%\메모앱\root.txt` (rest of settings in `<root>\.설정.json`). Default root `MyDocuments\메모`.
 - Switches: `--root <path>`, `--import <folder>` (headless import then exit), `--selfcheck` (exit 0/1).
 - Each memo window's `Window.Title` = display title (scripts find windows by title).
 - Build from WSL by `cd` into the app folder and running `cmd.exe /c dotnet build` (never pass the Korean path as an argument).
