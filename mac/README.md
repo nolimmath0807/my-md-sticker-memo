@@ -1,4 +1,4 @@
-# 메모앱 (macOS 버전)
+# My MD Sticker Memo (macOS 버전)
 
 Windows 버전(`app/`)과 동일한 `.md` YAML front matter · `.설정.json` · `.휴지통/` 규격을 공유하는 macOS 네이티브 메모앱입니다.
 
@@ -10,8 +10,8 @@ Windows 버전(`app/`)과 동일한 `.md` YAML front matter · `.설정.json` ·
 ## 빌드 및 실행 (Mac 터미널)
 
 ```bash
-git clone https://github.com/nolimmath0807/memo-app.git
-cd memo-app/mac
+git clone https://github.com/nolimmath0807/my-md-sticker-memo.git
+cd my-md-sticker-memo/mac
 
 # 단위 테스트 실행
 swift test
